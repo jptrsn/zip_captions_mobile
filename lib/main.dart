@@ -5,7 +5,8 @@ import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 import 'providers/locale_provider.dart';
 import 'providers/settings_provider.dart';
-import 'l10n/app_localizations.dart'; // Generated localization file
+import 'l10n/app_localizations.dart';
+import 'providers/locale_info_provider.dart';
 
 void main() {
   runApp(
@@ -14,6 +15,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
+        ChangeNotifierProvider(create: (_) => LocaleInfoProvider()),
       ],
       child: const ZipCaptionsApp(),
     ),

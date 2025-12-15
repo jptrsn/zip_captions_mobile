@@ -1,11 +1,14 @@
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'speech_recognition_service.dart';
+import '../../models/speech_locale.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class PlatformSpeechService implements SpeechRecognitionService {
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _isInitialized = false;
   bool _shouldKeepListening = false;
   bool _isRestarting = false;
+  String? _localeId;
   String _currentSegmentText = '';
   DateTime? _sessionStartTime;
 
@@ -82,14 +85,73 @@ class PlatformSpeechService implements SpeechRecognitionService {
     return await _speech.initialize();
   }
 
+  /// Get list of available locales for speech recognition on this device
+  @override
+  Future<List<SpeechLocale>> getAvailableLocales() async {
+    print(
+      '[PlatformSpeechService] getAvailableLocales called, kIsWeb: $kIsWeb',
+    );
+
+    // Web browsers don't expose available locales via the API
+    // So we provide a hardcoded list of commonly supported locales
+    if (kIsWeb) {
+      print('[PlatformSpeechService] On web, returning hardcoded locales');
+      return _getCommonWebLocales();
+    }
+
+    // On native platforms, query actual device locales
+    if (!_isInitialized) {
+      print('[PlatformSpeechService] Not initialized, calling initialize...');
+      final success = await initialize();
+      print('[PlatformSpeechService] Initialize result: $success');
+    }
+
+    print('[PlatformSpeechService] Calling _speech.locales()...');
+    final sttLocales = await _speech.locales();
+    print(
+      '[PlatformSpeechService] Got ${sttLocales.length} locales from device',
+    );
+
+    return sttLocales
+        .map(
+          (locale) =>
+              SpeechLocale(localeId: locale.localeId, name: locale.name),
+        )
+        .toList();
+  }
+
+  /// Returns commonly supported locales for web browsers
+  List<SpeechLocale> _getCommonWebLocales() {
+    return const [
+      // English variants
+      SpeechLocale(localeId: 'en-US', name: 'English (United States)'),
+      SpeechLocale(localeId: 'en-GB', name: 'English (United Kingdom)'),
+      SpeechLocale(localeId: 'en-AU', name: 'English (Australia)'),
+      SpeechLocale(localeId: 'en-CA', name: 'English (Canada)'),
+      SpeechLocale(localeId: 'en-IN', name: 'English (India)'),
+
+      // French variants
+      SpeechLocale(localeId: 'fr-FR', name: 'Français (France)'),
+      SpeechLocale(localeId: 'fr-CA', name: 'Français (Canada)'),
+
+      // Spanish variants
+      SpeechLocale(localeId: 'es-ES', name: 'Español (España)'),
+      SpeechLocale(localeId: 'es-MX', name: 'Español (México)'),
+      SpeechLocale(localeId: 'es-US', name: 'Español (Estados Unidos)'),
+      SpeechLocale(localeId: 'es-AR', name: 'Español (Argentina)'),
+    ];
+  }
+
   @override
   Future<bool> startListening({
+    String? localeId,
     required Function(String interimText) onInterimResult,
     required Function(String finalText) onFinalResult,
     required Function(String error) onError,
   }) async {
     _onInterimResult = onInterimResult;
     _onFinalResult = onFinalResult;
+    _localeId = localeId;
     _onError = onError;
     _shouldKeepListening = true;
     _currentSegmentText = '';
@@ -137,6 +199,7 @@ class PlatformSpeechService implements SpeechRecognitionService {
         partialResults: true,
         cancelOnError: false,
       ),
+      localeId: _localeId,
       listenFor: const Duration(hours: 24),
       pauseFor: const Duration(seconds: 2),
     );

@@ -6,6 +6,7 @@ import '../services/speech/speech_service_manager.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/settings_provider.dart';
+import '../providers/locale_provider.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -18,8 +19,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isRecording = false;
   String _liveText = '';
-  List<String> _finalizedSegments = [];
-  RecognitionEngine _selectedEngine = RecognitionEngine.platform;
+  final List<String> _finalizedSegments = [];
+  final RecognitionEngine _selectedEngine = RecognitionEngine.platform;
   SpeechRecognitionService? _speechService;
 
   @override
@@ -56,8 +57,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
       String? errorMessage;
 
+      final localeProvider = Provider.of<LocaleProvider>(
+        context,
+        listen: false,
+      );
+
       final success = await _speechService!.startListening(
-        // ⬅️ Capture return value
+        localeId: localeProvider.speechLocaleId,
         onInterimResult: (text) {
           print('[HomeScreen] Interim result: "$text"');
           setState(() {

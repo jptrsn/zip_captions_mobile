@@ -16,5 +16,12 @@
   "display": "Pantalla",
   "languageSettings": "Idioma",
   "systemDefault": "Predeterminado del Sistema",
-  "selectLanguage": "Selecciona tu idioma preferido"
+  "selectLanguage": "Selecciona tu idioma preferido",
+  "pauseRecording": "Pausar Grabación",
+  "resumeRecording": "Reanudar Grabación",
+  "recording": "Grabando",
+  "paused": "Pausado",
+  "tapToResume": "Toca para Reanudar",
+  "jumpToLive": "Ir a En Vivo",
+  "finalizeSegment": "Finalizar Segmento"
 }

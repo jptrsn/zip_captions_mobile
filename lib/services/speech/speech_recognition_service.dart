@@ -13,6 +13,14 @@ abstract class SpeechRecognitionService {
     required Function(String error) onError,
   });
 
+  /// Pause listening (continue recording but ignore results)
+  /// Returns true if successfully paused
+  Future<bool> pause();
+
+  /// Resume listening (start processing results again)
+  /// Returns true if successfully resumed
+  Future<bool> resume();
+
   /// Stop listening
   Future<void> stopListening();
 

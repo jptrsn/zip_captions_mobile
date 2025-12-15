@@ -1,4 +1,5 @@
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'speech_recognition_service.dart';
 import '../../models/speech_locale.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,9 +9,9 @@ class PlatformSpeechService implements SpeechRecognitionService {
   bool _isInitialized = false;
   bool _shouldKeepListening = false;
   bool _isRestarting = false;
+  bool _isPaused = false;
   String? _localeId;
   String _currentSegmentText = '';
-  DateTime? _sessionStartTime;
 
   Function(String)? _onInterimResult;
   Function(String)? _onFinalResult;
@@ -22,60 +23,36 @@ class PlatformSpeechService implements SpeechRecognitionService {
   @override
   Future<bool> initialize() async {
     if (_isInitialized) {
-      print('[SpeechService] Already initialized');
       return true;
     }
 
-    print('[SpeechService] Initializing...');
-
-    bool hasPermission = await _speech.hasPermission;
-    print('[SpeechService] Has permission before init: $hasPermission');
+    print('[PlatformSpeech] Initializing...');
 
     _isInitialized = await _speech.initialize(
-      onError: (error) => print('[SpeechService] ERROR: $error'),
+      onError: (error) => print('[PlatformSpeech] ERROR: $error'),
       onStatus: (status) {
-        print('[SpeechService] Status: $status');
+        print('[PlatformSpeech] Status: $status');
 
+        // Restart when done to keep continuous listening
         if ((status == 'done' || status == 'notListening') &&
             _shouldKeepListening &&
             !_isRestarting) {
-          // Check how long this session has been running
-          final now = DateTime.now();
-          final sessionDuration = _sessionStartTime != null
-              ? now.difference(_sessionStartTime!)
-              : Duration.zero;
-
-          print(
-            '[SpeechService] Session duration: ${sessionDuration.inSeconds}s',
-          );
-
-          // If session ran for close to browser's limit (~50-60 seconds),
-          // this is likely an arbitrary timeout, not a real pause.
-          // Otherwise, it's a real pause triggered by our pauseFor setting.
-          final likelyArbitraryTimeout = sessionDuration.inSeconds > 45;
-
+          // Finalize any current text before restarting
           if (_currentSegmentText.isNotEmpty) {
-            if (likelyArbitraryTimeout) {
-              print(
-                '[SpeechService] Arbitrary timeout (${sessionDuration.inSeconds}s), keeping segment: "${_currentSegmentText.substring(0, 50)}..."',
-              );
-              // Don't finalize - will carry over to next session
-            } else {
-              print(
-                '[SpeechService] Real pause detected (${sessionDuration.inSeconds}s), finalizing: "$_currentSegmentText"',
-              );
-              _onFinalResult?.call(_currentSegmentText);
-              _currentSegmentText = '';
-            }
+            print(
+              '[PlatformSpeech] ✓ Finalizing on session end (${_currentSegmentText.length} chars)',
+            );
+            _onFinalResult?.call(_currentSegmentText);
+            _currentSegmentText = '';
           }
 
-          print('[SpeechService] Restarting for continuous listening...');
+          print('[PlatformSpeech] Session ended, restarting...');
           _restartListening();
         }
       },
     );
 
-    print('[SpeechService] Initialized: $_isInitialized');
+    print('[PlatformSpeech] Initialized: $_isInitialized');
     return _isInitialized;
   }
 
@@ -88,29 +65,25 @@ class PlatformSpeechService implements SpeechRecognitionService {
   /// Get list of available locales for speech recognition on this device
   @override
   Future<List<SpeechLocale>> getAvailableLocales() async {
-    print(
-      '[PlatformSpeechService] getAvailableLocales called, kIsWeb: $kIsWeb',
-    );
+    print('[PlatformSpeech] getAvailableLocales called, kIsWeb: $kIsWeb');
 
     // Web browsers don't expose available locales via the API
     // So we provide a hardcoded list of commonly supported locales
     if (kIsWeb) {
-      print('[PlatformSpeechService] On web, returning hardcoded locales');
+      print('[PlatformSpeech] On web, returning hardcoded locales');
       return _getCommonWebLocales();
     }
 
     // On native platforms, query actual device locales
     if (!_isInitialized) {
-      print('[PlatformSpeechService] Not initialized, calling initialize...');
+      print('[PlatformSpeech] Not initialized, calling initialize...');
       final success = await initialize();
-      print('[PlatformSpeechService] Initialize result: $success');
+      print('[PlatformSpeech] Initialize result: $success');
     }
 
-    print('[PlatformSpeechService] Calling _speech.locales()...');
+    print('[PlatformSpeech] Calling _speech.locales()...');
     final sttLocales = await _speech.locales();
-    print(
-      '[PlatformSpeechService] Got ${sttLocales.length} locales from device',
-    );
+    print('[PlatformSpeech] Got ${sttLocales.length} locales from device');
 
     return sttLocales
         .map(
@@ -153,112 +126,77 @@ class PlatformSpeechService implements SpeechRecognitionService {
     _onFinalResult = onFinalResult;
     _localeId = localeId;
     _onError = onError;
-    _shouldKeepListening = true;
     _currentSegmentText = '';
-    _sessionStartTime = DateTime.now();
+    _shouldKeepListening = true;
 
     if (!_isInitialized) {
-      print('[SpeechService] Not initialized, initializing now...');
       final success = await initialize();
       if (!success) {
         _shouldKeepListening = false;
-        onError(
-          'Microphone permission is required. Please grant permission in your device settings.',
-        );
+        onError('Microphone permission required');
         return false;
       }
     }
 
-    print('[SpeechService] Starting to listen...');
-    _sessionStartTime = DateTime.now();
-    await _speech.listen(
-      onResult: (result) {
-        print(
-          '[SpeechService] Result - Final: ${result.finalResult}, Text: "${result.recognizedWords}"',
-        );
+    print(
+      '[PlatformSpeech] Starting listener (locale: ${_localeId ?? "default"})',
+    );
 
-        if (result.finalResult) {
-          // Browser gave us a definitive final result
-          final finalText = _combineText(
-            _currentSegmentText,
-            result.recognizedWords,
-          );
-          onFinalResult(finalText);
-          _currentSegmentText = '';
-        } else {
-          // Interim result - combine with any carried-over text
-          _currentSegmentText = _combineText(
-            _currentSegmentText,
-            result.recognizedWords,
-          );
-          onInterimResult(_currentSegmentText);
-        }
-      },
+    await _speech.listen(
+      onResult: (result) => _processResult(result, ''),
       listenOptions: stt.SpeechListenOptions(
         listenMode: stt.ListenMode.dictation,
         partialResults: true,
         cancelOnError: false,
       ),
       localeId: _localeId,
-      listenFor: const Duration(hours: 24),
-      pauseFor: const Duration(seconds: 2),
+      listenFor: const Duration(hours: 1),
+      pauseFor: const Duration(seconds: 15),
     );
-    print('[SpeechService] Listen started');
+
+    return true;
+  }
+
+  @override
+  Future<bool> pause() async {
+    print('[PlatformSpeech] Pausing...');
+    _isPaused = true;
+    return true;
+  }
+
+  @override
+  Future<bool> resume() async {
+    print('[PlatformSpeech] Resuming...');
+    _isPaused = false;
     return true;
   }
 
   Future<void> _restartListening() async {
     if (!_shouldKeepListening || _isRestarting) {
-      print('[SpeechService] Not restarting');
       return;
     }
 
     _isRestarting = true;
-
-    // Store the current segment text to carry over
-    final carryOverText = _currentSegmentText;
-
     await Future.delayed(const Duration(milliseconds: 100));
 
     if (!_shouldKeepListening) {
-      print('[SpeechService] Cancelled during delay');
       _isRestarting = false;
       return;
     }
 
-    print(
-      '[SpeechService] Restarting listening... (carrying over: "${carryOverText.length} chars")',
-    );
-    _sessionStartTime = DateTime.now();
     await _speech.listen(
-      onResult: (result) {
-        print(
-          '[SpeechService] Result - Final: ${result.finalResult}, Text: "${result.recognizedWords}"',
-        );
-
-        if (result.finalResult) {
-          final finalText = _combineText(carryOverText, result.recognizedWords);
-          _onFinalResult?.call(finalText);
-          _currentSegmentText = '';
-        } else {
-          _currentSegmentText = _combineText(
-            carryOverText,
-            result.recognizedWords,
-          );
-          _onInterimResult?.call(_currentSegmentText);
-        }
-      },
+      onResult: (result) => _processResult(result, ''),
       listenOptions: stt.SpeechListenOptions(
         listenMode: stt.ListenMode.dictation,
         partialResults: true,
         cancelOnError: false,
       ),
-      listenFor: const Duration(hours: 24),
-      pauseFor: const Duration(seconds: 2),
+      localeId: _localeId,
+      listenFor: const Duration(hours: 1),
+      pauseFor: const Duration(seconds: 8),
     );
 
     _isRestarting = false;
-    print('[SpeechService] Restarted successfully');
   }
 
   /// Intelligently combine carried-over text with new text
@@ -308,28 +246,78 @@ class PlatformSpeechService implements SpeechRecognitionService {
     return '${existing.trim()} ${newText.trim()}';
   }
 
+  void _processResult(SpeechRecognitionResult result, String carryOverText) {
+    if (_isPaused) return;
+
+    if (result.finalResult) {
+      final finalText = _combineText(carryOverText, result.recognizedWords);
+      if (finalText.isNotEmpty) {
+        print('[PlatformSpeech] ✓ Final segment (${finalText.length} chars)');
+        _onFinalResult?.call(finalText);
+        _currentSegmentText = '';
+      }
+    } else {
+      final newText = _combineText(carryOverText, result.recognizedWords);
+
+      // Check for content replacement (API returning unrelated text)
+      if (_currentSegmentText.isNotEmpty && newText.length >= 20) {
+        final commonPrefixLength = _getCommonPrefixLength(
+          _currentSegmentText,
+          newText,
+        );
+
+        // If less than 10% of current text is shared, it's a replacement
+        if (commonPrefixLength < (_currentSegmentText.length * 0.1)) {
+          print(
+            '[PlatformSpeech] Content replaced, auto-finalizing (${_currentSegmentText.length} chars)',
+          );
+          _onFinalResult?.call(_currentSegmentText);
+          _currentSegmentText = newText;
+          _onInterimResult?.call(_currentSegmentText);
+          return;
+        }
+      }
+
+      // Normal rollback protection
+      const int rollbackThreshold = 20;
+      if (newText.length < _currentSegmentText.length - rollbackThreshold) {
+        print(
+          '[PlatformSpeech] Ignoring shorter interim (${newText.length} < ${_currentSegmentText.length})',
+        );
+        return;
+      }
+
+      _currentSegmentText = newText;
+      _onInterimResult?.call(_currentSegmentText);
+    }
+  }
+
+  int _getCommonPrefixLength(String a, String b) {
+    int minLength = a.length < b.length ? a.length : b.length;
+    for (int i = 0; i < minLength; i++) {
+      if (a[i] != b[i]) return i;
+    }
+    return minLength;
+  }
+
   @override
   Future<void> stopListening() async {
-    print('[SpeechService] Stopping...');
+    print('[PlatformSpeech] Stopping');
     _shouldKeepListening = false;
     _isRestarting = false;
 
     // Finalize any remaining text
     if (_currentSegmentText.isNotEmpty) {
-      print(
-        '[SpeechService] Finalizing remaining text on stop: "$_currentSegmentText"',
-      );
       _onFinalResult?.call(_currentSegmentText);
       _currentSegmentText = '';
     }
 
     await _speech.stop();
-    print('[SpeechService] Stopped');
   }
 
   @override
   Future<void> dispose() async {
-    print('[SpeechService] Disposing...');
+    print('[PlatformSpeech] Disposing...');
     await _speech.cancel();
     _isInitialized = false;
   }

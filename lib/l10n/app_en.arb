@@ -79,5 +79,40 @@
   "selectLanguage": "Select your preferred language",
   "@selectLanguage": {
     "description": "Language selection description"
+  },
+
+  "pauseRecording": "Pause Recording",
+  "@pauseRecording": {
+    "description": "Button text to pause recording"
+  },
+
+  "resumeRecording": "Resume Recording",
+  "@resumeRecording": {
+    "description": "Button text to resume recording"
+  },
+
+  "recording": "Recording",
+  "@recording": {
+    "description": "Status indicator showing active recording"
+  },
+
+  "paused": "Paused",
+  "@paused": {
+    "description": "Status indicator showing paused recording"
+  },
+
+  "tapToResume": "Tap to Resume",
+  "@tapToResume": {
+    "description": "Instruction text when recording is paused"
+  },
+
+  "jumpToLive": "Jump to Live",
+  "@jumpToLive": {
+    "description": "Button text to scroll back to live captions"
+  },
+
+  "finalizeSegment": "Finalize Segment",
+  "@finalizeSegment": {
+    "description": "Button to manually finalize the current segment"
   }
 }

@@ -195,6 +195,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select your preferred language'**
   String get selectLanguage;
+
+  /// Button text to pause recording
+  ///
+  /// In en, this message translates to:
+  /// **'Pause Recording'**
+  String get pauseRecording;
+
+  /// Button text to resume recording
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Recording'**
+  String get resumeRecording;
+
+  /// Status indicator showing active recording
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get recording;
+
+  /// Status indicator showing paused recording
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get paused;
+
+  /// Instruction text when recording is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to Resume'**
+  String get tapToResume;
+
+  /// Button text to scroll back to live captions
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to Live'**
+  String get jumpToLive;
+
+  /// Button to manually finalize the current segment
+  ///
+  /// In en, this message translates to:
+  /// **'Finalize Segment'**
+  String get finalizeSegment;
 }
 
 class _AppLocalizationsDelegate

@@ -58,4 +58,25 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get selectLanguage => 'Selecciona tu idioma preferido';
+
+  @override
+  String get pauseRecording => 'Pausar Grabación';
+
+  @override
+  String get resumeRecording => 'Reanudar Grabación';
+
+  @override
+  String get recording => 'Grabando';
+
+  @override
+  String get paused => 'Pausado';
+
+  @override
+  String get tapToResume => 'Toca para Reanudar';
+
+  @override
+  String get jumpToLive => 'Ir a En Vivo';
+
+  @override
+  String get finalizeSegment => 'Finalizar Segmento';
 }

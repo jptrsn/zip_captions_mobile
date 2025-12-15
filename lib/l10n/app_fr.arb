@@ -16,5 +16,12 @@
   "display": "Affichage",
   "languageSettings": "Langue",
   "systemDefault": "Par Défaut du Système",
-  "selectLanguage": "Sélectionnez votre langue préférée"
+  "selectLanguage": "Sélectionnez votre langue préférée",
+  "pauseRecording": "Mettre en Pause",
+  "resumeRecording": "Reprendre l'Enregistrement",
+  "recording": "Enregistrement",
+  "paused": "En Pause",
+  "tapToResume": "Toucher pour Reprendre",
+  "jumpToLive": "Aller au Direct",
+  "finalizeSegment": "Finaliser le Segment"
 }
